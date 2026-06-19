@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Multi-Client Invoice Portal | Ram Varma Alluri</title>
+    <!-- Tailwind CSS for styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- html2pdf.js for client-side high-fidelity PDF Generation -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    
+    <style>
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: #0b0f19;
+        }
+        .animate-fade-in {
+            animation: fadeIn 0.5s ease-out forwards;
+        }
+        .animate-slide-up {
+            animation: slideUp 0.4s ease-out forwards;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .event-row {
+            transition: all 0.2s ease;
+        }
+        .event-row:hover {
+            transform: translateX(4px);
+            background-color: #1e293b;
+        }
+        #print-statement-template {
+            font-family: 'Plus Jakarta Sans', Arial, sans-serif;
+            color: #1e293b;
+        }
+    </style>
+</head>
+<body class="text-slate-100 min-h-screen pb-20">
+
+    <!-- Navigation Bar -->
+    <nav class="border-b border-slate-800 bg-slate-900/50 backdrop-blur-md sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="bg-blue-600 p-2.5 rounded-xl text-white shadow-lg shadow-blue-500/20 animate-fade-in">
+                    <i data-lucide="receipt"></i>
+                </div>
+                <div>
+                    <span class="text-xs text-slate-400 font-medium tracking-wider uppercase">Freelance Portal</span>
+                    <h1 class="text-lg font-bold text-white tracking-tight">Ram Varma Alluri</h1>
+                </div>
+            </div>
+            
+            <!-- Dynamic Active Client Dropdown Selector -->
+            <div class="flex items-center gap-3 bg-slate-950 border border-slate-800 rounded-xl px-4 py-2">
+                <div class="text-left hidden sm:block">
+                    <span class="text-[10px] text-slate-500 block font-bold uppercase tracking-wider">Active Client Profile</span>
+                </div>
+                <select id="clientSelector" onchange="switchClient()" class="bg-transparent text-sm font-bold text-blue-400 focus:outline-none cursor-pointer">
+                    <!-- Loaded dynamically via JS -->
+                </select>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content Container -->
+    <main class="max-w-7xl mx-auto px-6 py-10 animate-slide-up">
+        
+        <!-- Dashboard Stats Overview -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
+            <div class="bg-gradient-to-br from-slate-900 to-slate-800 border border-slate-800 p-6 rounded-2xl shadow-xl">
+                <div class="flex justify-between items-start mb-4">
+                    <p class="text-sm font-medium text-slate-400">Rate Per Project</p>
+                    <span id="rateCurrencyIcon" class="p-2 bg-emerald-500/10 rounded-lg text-emerald-400 font-bold text-sm leading-none px-2.5">₹</span>
+                </div>
+                <p id="dashboardRateAmount" class="text-3xl font-bold text-white">₹3,000</p>
+                <p class="text-xs text-slate-500 mt-2">Fixed project client agreement rate</p>
+            </div>
+
+            <div class="bg-gradient-to-br from-slate-900 to-slate-800 border border-slate-800 p-6 rounded-2xl shadow-xl">
+                <div class="flex justify-between items-start mb-4">
+                    <p class="text-sm font-medium text-slate-400">Total Events Logged</p>
+                    <span class="p-2 bg-blue-500/10 rounded-lg text-blue-400"><i data-lucide="video" class="w-5 h-5"></i></span>
+                </div>
+                <p id="totalEventsCount" class="text-3xl font-bold text-white">0</p>
+                <p class="text-xs text-slate-500 mt-2">Active items in statement ledger</p>
+            </div>
+
+            <div class="bg-gradient-to-br from-blue-950 to-slate-900 border border-blue-900/50 p-6 rounded-2xl shadow-xl relative overflow-hidden">
+                <div class="absolute top-0 right-0 w-32 h-32 bg-blue-600/10 rounded-full blur-2xl -mr-5 -mt-5"></div>
+                <div class="flex justify-between items-start mb-4">
+                    <p class="text-sm font-medium text-blue-300">Total Account Balance</p>
+                    <span class="p-2 bg-blue-500/20 rounded-lg text-blue-300"><i data-lucide="wallet" class="w-5 h-5"></i></span>
+                </div>
+                <p id="totalInvoiceAmount" class="text-3xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-white to-blue-200">₹0</p>
+                <p class="text-xs text-blue-400/70 mt-2">Gross balance tracking</p>
+            </div>
+        </div>
+
+        <!-- Split Grid: Event Form & Table Ledger -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-12">
+            
+            <!-- Log Event Form Box -->
+            <div class="bg-slate-900/60 border border-slate-800 p-6 rounded-2xl h-fit backdrop-blur-sm">
+                <h3 class="text-lg font-bold text-white mb-6 flex items-center gap-2">
+                    <i data-lucide="plus-circle" class="w-5 h-5 text-blue-500"></i> Log Event Deliverable
+                </h3>
+                
+                <form id="eventForm" class="space-y-5">
+                    <div>
+                        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Event Title Name</label>
+                        <input type="text" id="eventName" required placeholder="e.g., Wedding Cinematic Trailer Edit" 
+                            class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white placeholder-slate-600 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all">
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Submission Date</label>
+                            <input type="date" id="subDate" required
+                                class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Billing Month</label>
+                            <select id="subMonth" required
+                                class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all">
+                                <option value="January">January</option>
+                                <option value="February">February</option>
+                                <option value="March">March</option>
+                                <option value="April">April</option>
+                                <option value="May">May</option>
+                                <option value="June">June</option>
+                                <option value="July">July</option>
+                                <option value="August">August</option>
+                                <option value="September">September</option>
+                                <option value="October">October</option>
+                                <option value="November">November</option>
+                                <option value="December">December</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <button type="submit" 
+                        class="w-full bg-blue-600 hover:bg-blue-500 text-white font-semibold text-sm py-3 px-4 rounded-xl shadow-lg shadow-blue-600/10 hover:shadow-blue-600/20 active:scale-[0.98] transition-all flex items-center justify-center gap-2 mt-2">
+                        <i data-lucide="check-square" class="w-4 h-4"></i> Save Event Entry
+                    </button>
+                </form>
+            </div>
+
+            <!-- Ledger Table/List Box -->
+            <div class="lg:col-span-2 bg-slate-900/40 border border-slate-800 rounded-2xl overflow-hidden flex flex-col">
+                <div class="p-6 border-b border-slate-800 bg-slate-900/60 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <h3 class="text-lg font-bold text-white">Project Tracker Ledger</h3>
+                        <p class="text-xs text-slate-400 mt-1">Live statement workspace logs for selected brand section</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button onclick="exportToCSV()" class="text-xs font-semibold text-slate-400 hover:text-slate-200 bg-slate-800 px-3 py-2.5 rounded-xl border border-slate-700/60 transition-all flex items-center gap-1.5">
+                            <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> CSV
+                        </button>
+                        <button onclick="exportToPDF()" class="text-xs font-semibold text-white bg-blue-600 hover:bg-blue-500 px-4 py-2.5 rounded-xl shadow-md shadow-blue-600/10 transition-all flex items-center gap-2">
+                            <i data-lucide="file-text" class="w-4 h-4"></i> Export PDF Statement
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Table Content -->
+                <div class="overflow-x-auto flex-grow">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="border-b border-slate-800 bg-slate-950/40 text-[11px] uppercase tracking-wider text-slate-400 font-semibold">
+                                <th class="py-4 px-6">Event Details</th>
+                                <th class="py-4 px-6">Submission Date</th>
+                                <th class="py-4 px-6">Billing Cycle</th>
+                                <th class="py-4 px-6 text-right">Amount</th>
+                                <th class="py-4 px-6 text-center">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="eventTableBody" class="divide-y divide-slate-800/60 text-sm">
+                            <!-- Injected Dynamically by JS -->
+                        </tbody>
+                    </table>
+                    
+                    <!-- Empty State View -->
+                    <div id="emptyState" class="hidden py-20 text-center flex flex-col items-center justify-center text-slate-500">
+                        <i data-lucide="layers" class="w-12 h-12 stroke-1 text-slate-600 mb-3"></i>
+                        <p class="text-sm">No entries logged for this client yet.</p>
+                        <p class="text-xs text-slate-600 mt-1">Fill out the log form to compute line entries.</p>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <hr class="border-slate-800/80 my-12">
+
+        <!-- Bottom Setup: New Client Onboarding Brand Form Section -->
+        <div class="max-w-2xl bg-gradient-to-br from-slate-900 to-slate-950 border border-slate-800/80 p-8 rounded-2xl shadow-xl">
+            <h3 class="text-md font-bold text-white mb-2 flex items-center gap-2">
+                <i data-lucide="building-2" class="text-blue-500 w-5 h-5"></i> Add New Client Section
+            </h3>
+            <p class="text-xs text-slate-400 mb-6">Create a distinct container partition with custom contract terms and currency configurations.</p>
+            
+            <form id="clientForm" class="space-y-4">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Brand Name</label>
+                        <input type="text" id="newClientName" required placeholder="e.g., London Media Group" 
+                            class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500 transition-all">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Fixed Project Rate</label>
+                        <div class="relative">
+                            <input type="number" id="newClientRate" required placeholder="3000" 
+                                class="w-full bg-slate-950 border border-slate-800 rounded-xl pl-12 pr-4 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500 transition-all">
+                            <select id="newClientCurrency" class="absolute left-2 top-2.5 bg-transparent text-xs font-bold text-blue-400 focus:outline-none border-r border-slate-800 pr-1 cursor-pointer">
+                                <option value="₹">₹ (INR)</option>
+                                <option value="£">£ (GBP)</option>
+                                <option value="$">$ (USD)</option>
+                                <option value="€">€ (EUR)</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                <button type="submit" class="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700/80 font-semibold text-xs px-5 py-2.5 rounded-xl transition-all flex items-center gap-2">
+                    <i data-lucide="plus" class="w-4 h-4"></i> Initialize Brand Partition
+                </button>
+            </form>
+        </div>
+
+    </main>
+
+    <!-- Invisible Layout Template specifically structured for clean corporate high-fidelity A4 PDF Exports -->
+    <div id="hidden-print-container" style="display: none;">
+        <div id="print-statement-template" style="padding: 40px; background-color: #ffffff; color: #1e293b;">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; border-b: 2px solid #e2e8f0; padding-bottom: 24px; margin-bottom: 30px;">
+                <div>
+                    <h1 style="font-size: 26px; font-weight: 800; color: #0f172a; margin: 0; letter-spacing: -0.025em;">RAM VARMA ALLURI</h1>
+                    <p style="font-size: 13px; color: #475569; margin: 4px 0 0 0; font-weight: 500;">Freelance Video Editing Professional</p>
+                </div>
+                <div style="text-align: right;">
+                    <span style="font-size: 10px; font-weight: 700; text-transform: uppercase; tracking-wider: 0.05em; color: #64748b; display: block;">Client Account Statement</span>
+                    <h2 id="pdfClientName" style="font-size: 16px; font-weight: 700; color: #2563eb; margin: 2px 0 0 0;">-</h2>
+                </div>
+            </div>
+
+            <div style="display: flex; justify-content: space-between; background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px; margin-bottom: 35px;">
+                <div>
+                    <p style="font-size: 11px; font-weight: 600; text-transform: uppercase; color: #64748b; margin: 0;">Contract Agreement</p>
+                    <p style="font-size: 14px; font-weight: 700; color: #0f172a; margin: 4px 0 0 0;">Fixed Pay-Per-Project</p>
+                </div>
+                <div style="text-align: center;">
+                    <p style="font-size: 11px; font-weight: 600; text-transform: uppercase; color: #64748b; margin: 0;">Total Deliverables</p>
+                    <p id="pdf-total-count" style="font-size: 14px; font-weight: 700; color: #0f172a; margin: 4px 0 0 0;">0 Items</p>
+                </div>
+                <div style="text-align: right;">
+                    <p style="font-size: 11px; font-weight: 600; text-transform: uppercase; color: #64748b; margin: 0;">Total Balance Invoice</p>
+                    <p id="pdf-total-amount" style="font-size: 16px; font-weight: 800; color: #16a34a; margin: 4px 0 0 0;">-</p>
+                </div>
+            </div>
+
+            <h3 style="font-size: 14px; font-weight: 700; color: #0f172a; margin: 0 0 12px 0; border-left: 3px solid #2563eb; padding-left: 8px;">Logged Project Deliverables Ledger</h3>
+            <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 13px;">
+                <thead>
+                    <tr style="border-bottom: 2px solid #cbd5e1; background-color: #f1f5f9;">
+                        <th style="padding: 10px 12px; font-weight: 700; color: #334155;">Event Details</th>
+                        <th style="padding: 10px 12px; font-weight: 700; color: #334155;">Submission Date</th>
+                        <th style="padding: 10px 12px; font-weight: 700; color: #334155;">Billing Cycle</th>
+                        <th style="padding: 10px 12px; font-weight: 700; color: #334155; text-align: right;">Amount</th>
+                    </tr>
+                </thead>
+                <tbody id="pdf-table-body" style="color: #334155;">
+                    <!-- Rows dynamically generated upon download execution -->
+                </tbody>
+            </table>
+
+            <div style="margin-top: 60px; border-top: 1px dashed #cbd5e1; padding-top: 20px; display: flex; justify-content: space-between; align-items: center;">
+                <div>
+                    <p style="font-size: 11px; color: #94a3b8; margin: 0;">Generated automatically via secure Freelance Invoice Portal Partition.</p>
+                </div>
+                <div style="text-align: right;">
+                    <div style="display: inline-block; width: 140px; border-bottom: 1px solid #94a3b8; height: 30px;"></div>
+                    <p style="font-size: 11px; font-weight: 600; color: #475569; margin: 5px 0 0 0;">Ram Varma Alluri Signature</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Core Database & Controller Script Engine -->
+    <script>
+        // Setup initial default fallback dataset structures
+        const DEFAULT_CLIENTS = {
+            "basuri_events": { id: "basuri_events", name: "Basuri Events London", rate: 3000, currency: "₹", events: [] }
+        };
+
+        let database = JSON.parse(localStorage.getItem('ram_varma_workspace_db')) || DEFAULT_CLIENTS;
+        let activeClientId = localStorage.getItem('ram_varma_active_client_id') || "basuri_events";
+
+        // Double check configuration alignment
+        if (!database[activeClientId]) {
+            activeClientId = Object.keys(database)[0];
+        }
+
+        const clientSelector = document.getElementById('clientSelector');
+        const eventForm = document.getElementById('eventForm');
+        const clientForm = document.getElementById('clientForm');
+        const eventTableBody = document.getElementById('eventTableBody');
+        const emptyState = document.getElementById('emptyState');
+
+        // Form fields default auto-assignment setups
+        const today = new Date();
+        document.getElementById('subDate').value = today.toISOString().split('T')[0];
+        document.getElementById('subMonth').value = today.toLocaleString('default', { month: 'long' });
+
+        function saveDatabase() {
+            localStorage.setItem('ram_varma_workspace_db', JSON.stringify(database));
+            localStorage.setItem('ram_varma_active_client_id', activeClientId);
+        }
+
+        function populateClientDropdown() {
+            clientSelector.innerHTML = '';
+            Object.values(database).forEach(client => {
+                const opt = document.createElement('option');
+                opt.value = client.id;
+                opt.innerText = client.name;
+                opt.selected = (client.id === activeClientId);
+                clientSelector.appendChild(opt);
+            });
+        }
+
+        function switchClient() {
+            activeClientId = clientSelector.value;
+            saveDatabase();
+            renderActiveWorkspace();
+        }
+
+        function formatLocaleNumber(num, currencySymbol) {
+            const locale = (currencySymbol === "₹") ? 'en-IN' : 'en-US';
+            return num.toLocaleString(locale);
+        }
+
+        function renderActiveWorkspace() {
+            const currentClient = database[activeClientId];
+            
+            // Render top metrics dashboard dynamically based on contract rate properties
+            document.getElementById('rateCurrencyIcon').innerText = currentClient.currency;
+            document.getElementById('dashboardRateAmount').innerText = `${currentClient.currency}${formatLocaleNumber(currentClient.rate, currentClient.currency)}`;
+            
+            const clientEvents = currentClient.events || [];
+            document.getElementById('totalEventsCount').innerText = clientEvents.length;
+            
+            const grossBalance = clientEvents.length * currentClient.rate;
+            document.getElementById('totalInvoiceAmount').innerText = `${currentClient.currency}${formatLocaleNumber(grossBalance, currentClient.currency)}`;
+
+            // Clear table list views
+            eventTableBody.innerHTML = '';
+            
+            if(clientEvents.length === 0) {
+                emptyState.classList.remove('hidden');
+            } else {
+                emptyState.classList.add('hidden');
+                
+                // Sort latest event logs downwards
+                clientEvents.sort((a, b) => new Date(b.date) - new Date(a.date));
+
+                clientEvents.forEach((item, index) => {
+                    const tr = document.createElement('tr');
+                    tr.className = 'event-row text-slate-300';
+                    tr.innerHTML = `
+                        <td class="py-4 px-6 font-medium text-white">${escapeHtml(item.name)}</td>
+                        <td class="py-4 px-6 text-slate-400">${new Date(item.date).toLocaleDateString('en-GB', { year: 'numeric', month: 'short', day: 'numeric' })}</td>
+                        <td class="py-4 px-6">
+                            <span class="px-2.5 py-1 rounded-full text-xs font-medium bg-blue-500/10 text-blue-400 border border-blue-500/10">
+                                ${item.month}
+                            </span>
+                        </td>
+                        <td class="py-4 px-6 text-right font-semibold text-emerald-400">${currentClient.currency}${formatLocaleNumber(currentClient.rate, currentClient.currency)}</td>
+                        <td class="py-4 px-6 text-center">
+                            <button onclick="deleteEvent(${index})" class="text-slate-500 hover:text-rose-400 p-1.5 rounded-lg hover:bg-rose-500/10 transition-all">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </td>
+                    `;
+                    eventTableBody.appendChild(tr);
+                });
+            }
+            lucide.createIcons();
+        }
+
+        // Action Listener: Log Event Entry
+        eventForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const newEvent = {
+                name: document.getElementById('eventName').value,
+                date: document.getElementById('subDate').value,
+                month: document.getElementById('subMonth').value
+            };
+
+            database[activeClientId].events.push(newEvent);
+            saveDatabase();
+            document.getElementById('eventName').value = '';
+            renderActiveWorkspace();
+        });
+
+        // Action Listener: Setup and Initialize new corporate client segment partitions
+        clientForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const rawName = document.getElementById('newClientName').value.trim();
+            const targetId = rawName.toLowerCase().replace(/[^a-z0-9]/g, '_');
+            
+            if (database[targetId]) {
+                alert("A section partition with this brand name identity structure already exists!");
+                return;
+            }
+
+            database[targetId] = {
+                id: targetId,
+                name: rawName,
+                rate: parseInt(document.getElementById('newClientRate').value),
+                currency: document.getElementById('newClientCurrency').value,
+                events: []
+            };
+
+            activeClientId = targetId;
+            saveDatabase();
+            
+            // Reset input values
+            document.getElementById('newClientName').value = '';
+            document.getElementById('newClientRate').value = '';
+            
+            populateClientDropdown();
+            renderActiveWorkspace();
+        });
+
+        function deleteEvent(index) {
+            if(confirm("Permanently erase this event record from the current active client dataset?")) {
+                database[activeClientId].events.splice(index, 1);
+                saveDatabase();
+                renderActiveWorkspace();
+            }
+        }
+
+        function exportToCSV() {
+            const currentClient = database[activeClientId];
+            if(!currentClient.events || currentClient.events.length === 0) return alert("No workspace items found to structure export sheets.");
+            
+            let csvContent = "data:text/csv;charset=utf-8,";
+            csvContent += `Event Name,Submission Date,Billing Month,Rate (${currentClient.currency})\n`;
+            
+            currentClient.events.forEach(e => {
+                csvContent += `"${e.name.replace(/"/g, '""')}","${e.date}","${e.month}","${currentClient.rate}"\n`;
+            });
+            
+            const encodedUri = encodeURI(csvContent);
+            const link = document.createElement("a");
+            link.setAttribute("href", encodedUri);
+            link.setAttribute("download", `Statement_${currentClient.name.replace(/\s+/g, '_')}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        function exportToPDF() {
+            const currentClient = database[activeClientId];
+            if(!currentClient.events || currentClient.events.length === 0) return alert("Please log project lines to render PDF files.");
+
+            // Map and configure printable variables on hidden structures
+            document.getElementById('pdfClientName').innerText = currentClient.name;
+            document.getElementById('pdf-total-count').innerText = `${currentClient.events.length} Completed Projects`;
+            
+            const grossValue = currentClient.events.length * currentClient.rate;
+            document.getElementById('pdf-total-amount').innerText = `${currentClient.currency}${formatLocaleNumber(grossValue, currentClient.currency)}`;
+
+            const pdfTableBody = document.getElementById('pdf-table-body');
+            pdfTableBody.innerHTML = '';
+
+            currentClient.events.forEach((item) => {
+                const tr = document.createElement('tr');
+                tr.style.borderBottom = "1px solid #e2e8f0";
+                tr.innerHTML = `
+                    <td style="padding: 12px; font-weight: 600; color: #0f172a;">${escapeHtml(item.name)}</td>
+                    <td style="padding: 12px; color: #475569;">${new Date(item.date).toLocaleDateString('en-GB', { year: 'numeric', month: 'short', day: 'numeric' })}</td>
+                    <td style="padding: 12px; color: #475569;">${item.month}</td>
+                    <td style="padding: 12px; text-align: right; font-weight: 700; color: #0f172a;">${currentClient.currency}${formatLocaleNumber(currentClient.rate, currentClient.currency)}</td>
+                `;
+                pdfTableBody.appendChild(tr);
+            });
+
+            const targetElement = document.getElementById('print-statement-template');
+            const hiddenContainer = document.getElementById('hidden-print-container');
+            hiddenContainer.style.display = 'block';
+
+            const opt = {
+                margin:       15,
+                filename:     `Invoice_Statement_${currentClient.name.replace(/\s+/g, '_')}.pdf`,
+                image:        { type: 'jpeg', quality: 0.98 },
+                html2canvas:  { scale: 2, useCORS: true, letterRendering: true },
+                jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
+            };
+
+            html2pdf().from(targetElement).set(opt).save().then(() => {
+                hiddenContainer.style.display = 'none';
+            }).catch(err => {
+                console.error(err);
+                hiddenContainer.style.display = 'none';
+            });
+        }
+
+        function escapeHtml(text) {
+            return text
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+
+        // Initialize Runtime View Loops
+        populateClientDropdown();
+        renderActiveWorkspace();
+    </script>
+</body>
+</html>
